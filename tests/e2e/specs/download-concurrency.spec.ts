@@ -99,21 +99,33 @@ test.describe('Download Concurrency Cap E2E Test', () => {
         const uploader = makeTestUser('downuploader');
         await registerAndLogin(page, uploader);
 
-        // Generate a large temp file (8MB) to force decryption latency and trigger concurrency block
+        // Generate a large plain-text temp file (8MB) to force decryption latency and trigger concurrency block.
+        // Content must be valid UTF-8/ASCII text so Apache Tika detects text/plain matching the .txt extension.
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloudshare-e2e-large-'));
         const name = `down-concur-large-${crypto.randomBytes(4).toString('hex')}.txt`;
         const filePath = path.join(dir, name);
-        fs.writeFileSync(filePath, crypto.randomBytes(8 * 1024 * 1024));
+        const line = `CloudShare E2E download concurrency test payload nonce=${crypto.randomBytes(8).toString('hex')}\n`;
+        const targetBytes = 8 * 1024 * 1024;
+        fs.writeFileSync(filePath, line.repeat(Math.ceil(targetBytes / line.length)).slice(0, targetBytes), 'utf-8');
         const fixture = { path: filePath, name };
 
-        // Upload the file and capture its fileId from the API response
-        const [uploadResponse] = await Promise.all([
-            page.waitForResponse((res) => res.url().includes('/api/v1/files/upload') && res.request().method() === 'POST'),
-            uploadFileViaUI(page, fixture.path)
-        ]);
-        const uploadBody = await uploadResponse.json();
-        const fileId = uploadBody.data.id;
-        expect(fileId).toBeTruthy();
+        let fileId: string;
+        try {
+            // Upload the file and capture its fileId from the API response
+            const [uploadResponse] = await Promise.all([
+                page.waitForResponse(
+                    (res) => res.url().includes('/api/v1/files/upload') && res.request().method() === 'POST',
+                    { timeout: 30_000 }
+                ),
+                uploadFileViaUI(page, fixture.path)
+            ]);
+            expect(uploadResponse.status(), `Upload failed: ${await uploadResponse.text()}`).toBe(201);
+            const uploadBody = await uploadResponse.json();
+            fileId = uploadBody.data.id;
+            expect(fileId).toBeTruthy();
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
 
         // Execute concurrent downloads in the page context of the logged-in uploader user
         const statuses = await page.evaluate(async (fId) => {
