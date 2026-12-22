@@ -126,15 +126,15 @@ public class CloudShareLoadTest extends Simulation {
         setUp(
             scn.injectOpen(rampUsers(100).during(Duration.ofSeconds(30)))
         ).protocols(httpProtocol)
-         .assertions(
-             global().failedRequests().percent().lt(0.1),
+         .slos(
+             slo.requests().errorRatio().lt(0.1),
              // p95 latency for REST API calls < p95ApiMs
-             details("Register User").responseTime().percentile3().lt(p95ApiMs),
-             details("Login User").responseTime().percentile3().lt(p95ApiMs),
-             details("List Files").responseTime().percentile3().lt(p95ApiMs),
+             slo.request("Register User").responseTime().percentile(95).lt(p95ApiMs),
+             slo.request("Login User").responseTime().percentile(95).lt(p95ApiMs),
+             slo.request("List Files").responseTime().percentile(95).lt(p95ApiMs),
              // p95 latency for 10MB file stream upload/download < p95StreamMs
-             details("Upload 10MB File").responseTime().percentile3().lt(p95StreamMs),
-             details("Download File").responseTime().percentile3().lt(p95StreamMs)
+             slo.request("Upload 10MB File").responseTime().percentile(95).lt(p95StreamMs),
+             slo.request("Download File").responseTime().percentile(95).lt(p95StreamMs)
          );
     }
 }
