@@ -41,7 +41,7 @@
             forward to 11.0.24, which fixes all five, staying within the 11.0.x line as
             planned rather than reverting to 10.1.x.
         -->
-        <tomcat.version>11.0.25</tomcat.version>
+        <tomcat.version>11.0.29</tomcat.version>
         <log4j2.version>2.26.1</log4j2.version>
         <kotlin.version>2.0.21</kotlin.version>
     </properties>
